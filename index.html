@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>退休倒计时</title>
+<style>
+  :root{
+    --bg:#FBF1E2; --ink:#2A211B; --gray:#8A7A68; --amber:#F59E0B; --amberd:#C2730B;
+    --blue:#2563EB; --green:#16A34A; --red:#E23B2E;
+    --past:#C9BBA6; --work:#F59E0B; --rest:#7FCF9A; --wished:#3a3330;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+    line-height:1.6; transition:background 1.2s ease, color 1.2s ease;
+    min-height:100vh; overflow-x:hidden;
+  }
+  body.dark{ background:#0c0a09; color:#ECE3D6; }
+  .wrap{max-width:560px;margin:0 auto;padding:26px 20px 80px;}
+  .brand{display:inline-block;font-size:13px;color:var(--amberd);font-weight:700;border:1.5px solid var(--amber);border-radius:20px;padding:5px 12px;}
+  h1{font-size:30px;font-weight:800;margin:18px 0 6px;letter-spacing:-.5px;}
+  .sub{color:var(--gray);font-size:15px;margin-bottom:22px;}
+  body.dark .sub{color:#9c8f7e;}
+
+  .card{background:#fff;border:1.5px solid #EADBC4;border-radius:18px;padding:18px;margin:14px 0;transition:background 1.2s,border-color 1.2s;}
+  body.dark .card{background:#17130f;border-color:#241d16;}
+  label{font-size:14px;color:var(--gray);display:block;margin-bottom:8px;}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  input[type=number]{font-size:22px;font-weight:800;color:var(--ink);width:90px;padding:8px 10px;border:2px solid var(--amber);border-radius:12px;background:#FFFBF3;text-align:center;}
+  body.dark input[type=number]{background:#1d1812;color:#ECE3D6;}
+  select{font-size:15px;padding:7px 8px;border:1.5px solid #EADBC4;border-radius:10px;background:#fff;color:var(--ink);}
+  body.dark select{background:#1d1812;color:#ECE3D6;border-color:#332a20;}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px;}
+  .stat{background:#FFFBF3;border:1.5px solid #F0E2CC;border-radius:14px;padding:14px;text-align:center;}
+  body.dark .stat{background:#17130f;border-color:#2a2118;}
+  .stat .num{font-size:26px;font-weight:800;color:var(--amberd);line-height:1.1;}
+  body.dark .stat .num{color:var(--amber);}
+  .stat .lab{font-size:12.5px;color:var(--gray);margin-top:4px;}
+  .stat.full{grid-column:1/3;}
+  .stat.full .num{color:var(--red);font-size:30px;}
+
+  .gridwrap{margin-top:6px;}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--gray);margin:10px 2px 12px;}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle;margin-right:4px;}
+  #grid{display:grid;grid-template-columns:repeat(52,1fr);gap:2px;}
+  #grid i{width:100%;aspect-ratio:1/1;border-radius:1.5px;background:var(--past);transition:background .25s,opacity .25s;}
+  #grid i.work{background:var(--work);}
+  #grid i.rest{background:var(--rest);}
+  #grid i.wished{background:var(--wished);opacity:.5;}
+  body.dark #grid i{background:#2c241b;}
+  body.dark #grid i.work{background:#6b4e12;}
+  body.dark #grid i.rest{background:#244b39;}
+  body.dark #grid i.wished{background:#0c0a09;opacity:.6;}
+
+  .skipbtn{display:block;width:100%;margin-top:16px;font-size:17px;font-weight:800;color:#3A2A12;background:var(--amber);border:none;border-radius:14px;padding:15px;cursor:pointer;}
+  .skipbtn:active{transform:scale(.99);}
+  .ffbtn{display:block;width:100%;margin-top:10px;font-size:14px;color:var(--gray);background:transparent;border:none;cursor:pointer;text-decoration:underline;}
+  body.dark .ffbtn{color:#9c8f7e;}
+  .wished-line{text-align:center;font-size:14px;color:var(--amberd);margin-top:12px;min-height:20px;font-weight:700;}
+  body.dark .wished-line{color:var(--amber);}
+
+  /* reveal overlay */
+  #reveal{position:fixed;inset:0;background:#0c0a09;color:#ECE3D6;display:flex;flex-direction:column;justify-content:center;
+    padding:8vh 26px;opacity:0;pointer-events:none;transition:opacity 1.4s ease;z-index:50;overflow-y:auto;}
+  #reveal.on{opacity:1;pointer-events:auto;}
+  #reveal p{font-family:"Songti SC","SimSun",serif;font-size:23px;line-height:1.9;margin:0 0 22px;opacity:0;transform:translateY(14px);transition:opacity 1s,transform 1s;}
+  #reveal p.show{opacity:1;transform:none;}
+  #reveal p.big{font-size:30px;font-weight:800;color:#fff;}
+  #reveal p.red{color:#FF6B5C;font-size:30px;font-weight:800;}
+  #reveal p.turn{color:#7FCF9A;}
+  #reveal .small{font-size:15px;color:#9c8f7e;font-family:inherit;}
+  #reBtns{display:flex;gap:10px;justify-content:center;margin-top:16px;opacity:0;transition:opacity .8s;}
+  #reBtns.show{opacity:1;}
+  .rbtn{font-size:14px;color:#9c8f7e;background:transparent;border:1px solid #3a3330;border-radius:20px;padding:9px 18px;cursor:pointer;}
+  .rbtn:active{transform:scale(.97);}
+  .foot{text-align:center;color:var(--gray);font-size:12px;margin-top:26px;}
+  body.dark .foot{color:#6b6052;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="brand">阿King玩AI · 退休倒计时</span>
+  <h1>你还要上多少天班？</h1>
+  <div class="sub">输入年龄，算算离退休还有多远。<br>然后……点点看那个按钮。</div>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label>我今年</label>
+        <input id="age" type="number" min="16" max="70" value="28"> 岁
+      </div>
+      <div>
+        <label>打算退休</label>
+        <select id="retire">
+          <option value="55">55岁</option>
+          <option value="60" selected>60岁</option>
+          <option value="63">63岁</option>
+          <option value="65">65岁</option>
+        </select>
+      </div>
+      <div>
+        <label>按活到</label>
+        <select id="life">
+          <option value="78">78岁</option>
+          <option value="80" selected>80岁</option>
+          <option value="85">85岁</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats" id="stats">
+    <div class="stat"><div class="num" id="sDays">—</div><div class="lab">距退休还有（天）</div></div>
+    <div class="stat"><div class="num" id="sMon">—</div><div class="lab">还要熬过多少个周一</div></div>
+    <div class="stat full"><div class="num" id="sWork">—</div><div class="lab">你还要上这么多天班</div></div>
+  </div>
+
+  <div class="card gridwrap">
+    <label style="margin-bottom:2px;">你的一生，一格是一周（一行是一年）</label>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--past)"></i>已经过完</span>
+      <span><i class="dot" style="background:var(--work)"></i>还要上班</span>
+      <span><i class="dot" style="background:var(--rest)"></i>退休以后</span>
+    </div>
+    <div id="grid"></div>
+    <button class="skipbtn" id="skip">周末快点来 →（跳过这一周）</button>
+    <button class="ffbtn" id="ff">…算了，直接快进到退休</button>
+    <div class="wished-line" id="wline"></div>
+  </div>
+
+  <div class="foot">把今天，留一点给自己。</div>
+</div>
+
+<div id="reveal">
+  <div id="revInner"></div>
+  <div id="reBtns">
+    <button class="rbtn" onclick="location.reload()">重新算一次</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  var WPY = 52; // weeks per year
+  var age=document.getElementById('age'), retire=document.getElementById('retire'), life=document.getElementById('life');
+  var grid=document.getElementById('grid');
+  var sDays=document.getElementById('sDays'), sMon=document.getElementById('sMon'), sWork=document.getElementById('sWork');
+  var wline=document.getElementById('wline');
+  var cells=[], lived=0, retW=0, totW=0, pointer=0, wished=0, darkSteps=0, curAge=28;
+
+  function build(){
+    var a=Math.max(16,Math.min(70,+age.value||28));
+    curAge=a;
+    var r=+retire.value, l=+life.value;
+    lived=Math.round(a*WPY); retW=r*WPY; totW=l*WPY;
+    pointer=lived; wished=0; darkSteps=0;
+    document.body.classList.remove('dark');
+    // stats
+    var daysToRetire=Math.max(0,(r-a))*365;
+    var mondays=Math.max(0,Math.round((retW-lived)));
+    sDays.textContent = daysToRetire.toLocaleString();
+    sMon.textContent = mondays.toLocaleString();
+    sWork.textContent = Math.max(0,Math.round((r-a)*250)).toLocaleString(); // ~250 工作日/年
+    // grid
+    grid.innerHTML=''; cells=[];
+    for(var i=0;i<totW;i++){
+      var c=document.createElement('i');
+      if(i<lived) c.className='';
+      else if(i<retW) c.className='work';
+      else c.className='rest';
+      grid.appendChild(c); cells.push(c);
+    }
+    updateW();
+  }
+  function updateW(){
+    if(wished<=0){ wline.textContent=''; return; }
+    wline.textContent='你已经亲手跳过了 '+wished+' 周人生';
+  }
+  function skip(n){
+    n=n||1;
+    for(var k=0;k<n;k++){
+      if(pointer>=retW){ break; }
+      cells[pointer].className='wished';
+      pointer++; wished++;
+    }
+    // 画面随之变冷
+    darkSteps++;
+    if(wished>=8 && !document.body.classList.contains('dark')){
+      document.body.classList.add('dark');
+    }
+    updateW();
+    if(pointer>=retW){ reveal(); }
+  }
+  document.getElementById('skip').addEventListener('click',function(){ skip(1); });
+  document.getElementById('ff').addEventListener('click',function(){
+    document.body.classList.add('dark');
+    var remain=retW-pointer;
+    var step=Math.max(1,Math.floor(remain/40)), t=setInterval(function(){
+      skip(step);
+      if(pointer>=retW){ clearInterval(t); }
+    },45);
+  });
+  [age,retire,life].forEach(function(el){ el.addEventListener('change',build); el.addEventListener('input',function(){ if(el===age) build(); }); });
+
+  // ====== 鸡汤池：按年龄分层（每次随机，不写死） ======
+  // <28 点醒 ｜ 28-39 理解·包容·鼓励 ｜ 40-49 夸奖·鼓励·对自己好 ｜ 50+ 恭喜·快乐·肯定
+  var SOUP_YOUNG=[
+    '你才二十几岁，就开始盼退休了？',
+    '别这么早，就把日子过成了倒计时。',
+    '你这个年纪最该挥霍的不是钱，是时间。',
+    '现在嫌长的每一天，以后都想再要一次。',
+    '趁年轻，把"以后再说"的事，今天做了。',
+    '你该怕的不是变老，是没好好年轻过。',
+    '别让二十几岁，最后只剩下打卡记录。',
+    '这是你最有得选的时候，别只选了忍。',
+    '年轻不是用来熬的，是用来浪费在热爱上的。',
+    '醒醒，你正站在最好的那一段里。',
+    '现在不为自己活，还要等到什么时候？',
+    '别等四十岁，才后悔二十几岁是怎么过的。'
+  ];
+  var SOUP_MID=[
+    '我知道，这个年纪身上压着不少。',
+    '上有老下有小，不敢停，也停不了。',
+    '你已经很努力了，先别急着否定自己。',
+    '能撑到现在，就值得给自己记一功。',
+    '日子是熬，但你也在把它过成模样。',
+    '累了就慢一点，路还长，不差这一会儿。',
+    '你不是在浪费时间，是在扛着生活往前走。',
+    '别只对别人温柔，也留一点给自己。',
+    '顾好了家、又没弄丢自己，已经很了不起。',
+    '这一程辛苦，但你走得比想象中稳。',
+    '偶尔为自己活一下，不是自私，是续命。',
+    '你值得被理解，也值得对自己好一点。'
+  ];
+  var SOUP_MATURE=[
+    '走到这里，你已经扛过了太多。',
+    '半生奔波，先给自己鼓个掌。',
+    '你撑起了一个家，这本身就了不起。',
+    '接下来的日子，该多留一点给自己了。',
+    '别再总把"我没事"挂在嘴边。',
+    '想做的事，现在开始也完全不晚。',
+    '你这辈子，不只属于工作和家人。',
+    '对自己好一点，不必等谁批准。',
+    '前半程为别人，后半程，也为自己活一活。',
+    '该歇就歇，该宠自己就宠，你配得上。',
+    '你值得轻松一点，真的。',
+    '剩下的路，慢慢走，好好走。'
+  ];
+  var SOUP_SENIOR=[
+    '恭喜你，熬过了最重的那些年。',
+    '退休不是终点，是你重新拿回时间的开始。',
+    '你已经赢了——你认真地活过、扛过。',
+    '接下来这些年，全是你自己的了。',
+    '想吃就吃，想玩就玩，你早就够格了。',
+    '辛苦了大半辈子，现在该享福了。',
+    '你这一生，值得被好好夸一夸。',
+    '剩下的每一天，都拿来快活吧。',
+    '怕的从不是变老，是没活够——而你活够了。',
+    '从今天起，把日子过成自己喜欢的样子。',
+    '你值得所有的清闲和欢喜。',
+    '余生不必长，够你尽兴就好。'
+  ];
+  function soupPool(){
+    var a=curAge;
+    if(a<28) return SOUP_YOUNG;
+    if(a<40) return SOUP_MID;
+    if(a<50) return SOUP_MATURE;
+    return SOUP_SENIOR;
+  }
+  var lastSoup='';
+  function pickSoup(){ var pool=soupPool(), s; do{ s=pool[Math.floor(Math.random()*pool.length)]; }while(s===lastSoup&&pool.length>1); lastSoup=s; return s; }
+  window.__reroll=function(){ var s=document.getElementById('soup'); if(!s)return; s.classList.remove('show'); setTimeout(function(){ s.textContent=pickSoup(); s.classList.add('show'); },220); };
+
+  // ====== 立意脚本池（中间这段也不写死，整段随机） ======
+  var BUILDUPS=[
+    [ {t:'上班最可怕的地方，是它让你开始盼退休——',c:''},
+      {t:'而盼退休，就是盼着自己快点变老。',c:''},
+      {t:'你催着周一到周五快过去，',c:''},
+      {t:'催走的，是你这辈子最年轻的那些天。',c:''},
+      {t:'你以为流逝的是工作日。',c:''},
+      {t:'流逝的，是你的命。',c:'red'} ],
+    [ {t:'我们好像都在等。',c:''},
+      {t:'上班等下班，周一等周末，年初等年终奖。',c:''},
+      {t:'等着等着，一年又一年，都等没了。',c:''},
+      {t:'你不是讨厌某一个周一，',c:''},
+      {t:'你是把好多个"今天"，提前判了无期。',c:'red'} ],
+    [ {t:'你拼命想熬到退休。',c:''},
+      {t:'可退休那天，你也老了。',c:''},
+      {t:'我们用一生最有力气的几十年，',c:''},
+      {t:'去换一张"终于可以歇了"的门票。',c:''},
+      {t:'拿到手时，已经没力气挥霍了。',c:'red'} ],
+    [ {t:'时间每天都在你账户里扣钱，',c:''},
+      {t:'你却一直盼着它扣快一点。',c:''},
+      {t:'"快点周五""快点放假""快点退休"——',c:''},
+      {t:'你许的每个愿，时间都认真听了。',c:''},
+      {t:'它真的，在帮你快进你的人生。',c:'red'} ],
+    [ {t:'你总觉得，好日子在退休以后。',c:''},
+      {t:'可你现在，就站在余生里',c:''},
+      {t:'最年轻、最有得选的位置上。',c:''},
+      {t:'把它用来盼老，',c:''},
+      {t:'是这辈子最不划算的一笔买卖。',c:'red'} ],
+    [ {t:'一千多年前，有人写过一句——',c:''},
+      {t:'"花开堪折直须折，莫待无花空折枝。"',c:''},
+      {t:'——杜秋娘《金缕衣》',c:'small'},
+      {t:'它劝你惜的，不是青春的模样，',c:''},
+      {t:'是它一去不回这件事。',c:'red'} ],
+    [ {t:'"少壮不努力，老大徒伤悲。"',c:''},
+      {t:'——汉乐府《长歌行》',c:'small'},
+      {t:'小时候背它，只当一句口号；',c:''},
+      {t:'长大才懂：你现在嫌烦的每一天，',c:''},
+      {t:'都是将来想换、却换不回的那一天。',c:'red'} ],
+    [ {t:'陶渊明说："盛年不重来，一日难再晨。"',c:''},
+      {t:'太阳明天照常会升，',c:''},
+      {t:'可今天这个早晨，只有一次。',c:''},
+      {t:'你却把它，拿去盼周五。',c:'red'} ],
+    [ {t:'孔子站在河边，只说了一句：',c:''},
+      {t:'"逝者如斯夫，不舍昼夜。"',c:''},
+      {t:'水流走了不回头，时间也一样。',c:''},
+      {t:'你却天天盼着，它流快一点——',c:''},
+      {t:'流走的，是你自己。',c:'red'} ],
+    [ {t:'庄子说，人活一世，',c:''},
+      {t:'"若白驹之过隙，忽然而已。"',c:''},
+      {t:'不过是一道光，闪过门缝。',c:''},
+      {t:'你还要在这道光里，',c:''},
+      {t:'一直催它快点过去吗？',c:'red'} ],
+    [ {t:'李白对着镜子写："朝如青丝暮成雪。"',c:''},
+      {t:'早上还是黑发，傍晚已成白雪。',c:''},
+      {t:'变老从不打招呼，',c:''},
+      {t:'而你，还在盼它快点来。',c:'red'} ],
+    [ {t:'苏轼说："人生如逆旅，我亦是行人。"',c:''},
+      {t:'我们都只是路过这一生的旅人。',c:''},
+      {t:'路过而已——',c:''},
+      {t:'你却把大半程，都用来盼着赶紧到站。',c:'red'} ],
+    [ {t:'两千年前，塞内卡就说过：',c:''},
+      {t:'不是我们能活的时间太短，',c:''},
+      {t:'是我们浪费掉的，太多。',c:''},
+      {t:'你不是在变忙，',c:''},
+      {t:'是在亲手，把日子倒进水里。',c:'red'} ],
+    [ {t:'古罗马皇帝奥勒留，写给自己一句话：',c:''},
+      {t:'你随时都可能离开人生——',c:''},
+      {t:'就让这个念头，决定你今天怎么过。',c:''},
+      {t:'不是吓你，是提醒你：',c:''},
+      {t:'今天，很贵。',c:'red'} ],
+    [ {t:'"一寸光阴一寸金"，',c:''},
+      {t:'后半句你大概忘了：',c:''},
+      {t:'"寸金难买寸光阴。"',c:''},
+      {t:'钱没了能再赚，',c:''},
+      {t:'今天没了，谁也补不回来。',c:'red'} ],
+    [ {t:'《古诗十九首》里写：',c:''},
+      {t:'"人生天地间，忽如远行客。"',c:''},
+      {t:'我们都是来世间出趟远门的客人。',c:''},
+      {t:'行程很短，',c:''},
+      {t:'别全花在等返程上。',c:'red'} ],
+    [ {t:'你有没有发现，',c:''},
+      {t:'你对时间最常说的话，是"快点"。',c:''},
+      {t:'快点下班、快点周末、快点过年——',c:''},
+      {t:'这些"快点"攒起来，',c:''},
+      {t:'就是你亲手按下的人生快进键。',c:'red'} ],
+    [ {t:'你拿五天，去换两天。',c:''},
+      {t:'换来的两天，又惦记着周一。',c:''},
+      {t:'算下来，几乎没有一天，',c:''},
+      {t:'是松松快快、全属于你的。',c:''},
+      {t:'这笔账，亏了一辈子。',c:'red'} ],
+    [ {t:'此刻，是你余生里最年轻的一刻。',c:''},
+      {t:'下一秒，就不是了。',c:''},
+      {t:'你却把这些"最年轻"的日子，',c:''},
+      {t:'排着队，送去等老。',c:''},
+      {t:'回过神的时候，别太晚。',c:'red'} ],
+    [ {t:'时间不会因为你烦它，就走慢；',c:''},
+      {t:'也不会因为你求它，就停下。',c:''},
+      {t:'它只是很公平地，一秒一秒，',c:''},
+      {t:'把你拥有的，慢慢收走。',c:''},
+      {t:'你能做的，是认真用掉每一秒。',c:'red'} ]
+  ];
+  var lastBU=-1;
+  function pickBuildup(){ var i; do{ i=Math.floor(Math.random()*BUILDUPS.length); }while(i===lastBU&&BUILDUPS.length>1); lastBU=i; return BUILDUPS[i]; }
+
+  // ====== 反转文案（开场固定 + 立意随机 + 鸡汤随机） ======
+  function reveal(){
+    var rv=document.getElementById('reveal'), inner=document.getElementById('revInner');
+    var lines=[
+      {t:'等一下。', c:'big'},
+      {t:'你刚才，亲手跳过了 '+wished+' 周。', c:''}
+    ].concat(pickBuildup(), [
+      {t:pickSoup(), c:'big turn', id:'soup'},
+      {t:'—— 阿King玩AI', c:'small'}
+    ]);
+    inner.innerHTML='';
+    lines.forEach(function(L){ var p=document.createElement('p'); p.className=L.c; if(L.id)p.id=L.id; p.textContent=L.t; inner.appendChild(p); });
+    rv.classList.add('on');
+    var ps=inner.querySelectorAll('p'), idx=0;
+    var t=setInterval(function(){
+      if(idx>=ps.length){ clearInterval(t); document.getElementById('reBtns').classList.add('show'); return; }
+      ps[idx].classList.add('show'); idx++;
+    },1100);
+  }
+
+  build();
+})();
+</script>
+</body>
+</html>
